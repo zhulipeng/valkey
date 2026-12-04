@@ -633,7 +633,11 @@ static size_t upsertPayloadHeader(char *buf,
     (*last_header)->slot = slot;
     (*last_header)->reply_len = 0;
     (*last_header)->track_bytes = track_bytes;
-    (*last_header)->tracked_for_cob = 0;
+    /* The new header is past the bufpos any I/O thread has been handed, so no other
+     * thread can access it yet. A relaxed store is enough; a plain assignment to the
+     * _Atomic field is a seq_cst store, which on x86 is a full barrier that stalls on
+     * the store miss to the reply buffer line the I/O thread has just read. */
+    atomic_store_explicit(&(*last_header)->tracked_for_cob, 0, memory_order_relaxed);
     (*last_header)->reserved = 0;
 
     *bufpos += sizeof(payloadHeader);
